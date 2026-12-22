@@ -1,0 +1,19 @@
+{
+  "name": "incir-galeri",
+  "version": "1.0.0",
+  "private": true,
+  "description": "İncir Fotoğrafçılık fotoğraf seçim paneli (Google Drive + Supabase, sunucusuz)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "pg": "^8.23.1"
+  }
+}

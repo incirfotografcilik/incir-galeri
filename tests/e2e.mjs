@@ -180,6 +180,8 @@ try {
   ok("Çift", "Seçtiklerim sekmesi yalnızca seçilenleri gösterir", $$(C2, ".tile").length === 3);
   ok("Çift", "Notlu fotoğrafta not işareti", $$(C2, ".badge-note").length === 1);
 
+  // Başka cihazdan seçim: göndermeden önce tazelenir, mesaj sunucudaki listeyle uyuşur
+  await q("insert into public.gallery_picks(gallery_id, file_id) values ($1, 'FOTO_1395')", [g1.id]);
   // Gönder
   click(C, "#send");
   await waitFor(() => $(C, "#confirm-send"));
@@ -187,8 +189,9 @@ try {
   click(C, "#confirm-send");
   await waitFor(() => $(C, "#wa-notify"), 5000);
   const wa = decodeURIComponent($(C, "#wa-notify").href);
+  ok("Çift", "Başka telefondan eklenen seçim de gönderime girer", text(C).includes("4 dosya, 1. tur"));
   ok("Çift", "Seçim gönderilir, teşekkür ekranı", text(C).includes("Seçiminiz bize ulaştı") && text(C).includes("1. tur"));
-  ok("Çift", "WhatsApp mesajı stüdyo numarasına, yalnız kodlar ve notlarla", wa.startsWith("https://wa.me/905306771903?text=") && wa.includes("IA7A1391, IA7A1392, IA7A1454") && wa.includes("IA7A1391: Albüm kapağı olsun") && !wa.includes(".JPG"), wa);
+  ok("Çift", "WhatsApp mesajı stüdyo numarasına, yalnız kodlar ve notlarla", wa.startsWith("https://wa.me/905306771903?text=") && wa.includes("IA7A1391, IA7A1392, IA7A1395, IA7A1454") && wa.includes("4 dosya") && wa.includes("IA7A1391: Albüm kapağı olsun") && !wa.includes(".JPG"), wa);
   // ikinci tur: damat değiştirir
   C2.document.dispatchEvent(new C2.Event("visibilitychange"));
   click(C2, $$(C2, ".chip")[0]); await waitFor(() => $$(C2, ".tile").length === 32);
@@ -197,7 +200,7 @@ try {
   click(C2, "#send"); await waitFor(() => $(C2, "#confirm-send"));
   setVal(C2, "#sender", "Mehmet"); setVal(C2, "#sender-note", "Klibi de seçtik");
   click(C2, "#confirm-send");
-  ok("Çift", "Değişiklik 2. tur olarak gider (video dahil)", await waitFor(() => text(C2).includes("2. tur")) && (await q("select item_count from public.gallery_selections where gallery_id=$1 and round=2", [g1.id]))[0]?.item_count === 4);
+  ok("Çift", "Değişiklik 2. tur olarak gider (video dahil)", await waitFor(() => text(C2).includes("2. tur")) && (await q("select item_count from public.gallery_selections where gallery_id=$1 and round=2", [g1.id]))[0]?.item_count === 5);
 
   // Kına: paket sınırı
   const link2 = `${B}/#${g2.token}`;
@@ -220,18 +223,18 @@ try {
   A = await login("yetkili@test.local");
   await waitFor(() => $(A, ".g-row"));
   const row1 = $$(A, ".g-row").find((r) => r.textContent.includes("Ayşe & Mehmet"));
-  ok("Yönetim", "Listede 'Yeni seçim' işareti ve son tur", row1.textContent.includes("Yeni seçim") && row1.textContent.includes("2. tur seçim: 4 dosya"), row1.textContent);
+  ok("Yönetim", "Listede 'Yeni seçim' işareti ve son tur", row1.textContent.includes("Yeni seçim") && row1.textContent.includes("2. tur seçim: 5 dosya"), row1.textContent);
   click(A, row1);
   await waitFor(() => $(A, '.sel[data-round="2"]'));
   const sel2 = $(A, '.sel[data-round="2"]');
-  ok("Yönetim", "Seçimde yalnızca dosya kodları (uzantısız)", sel2.querySelector(".codes").value === "IA7A1391, IA7A1392, IA7A1602, Ayse_Mehmet_Klip", sel2.querySelector(".codes").value);
+  ok("Yönetim", "Seçimde yalnızca dosya kodları (uzantısız)", sel2.querySelector(".codes").value === "IA7A1391, IA7A1392, IA7A1395, IA7A1602, Ayse_Mehmet_Klip", sel2.querySelector(".codes").value);
   ok("Yönetim", "Önceki tura göre eklenen/çıkarılan", sel2.textContent.includes("2 eklendi") && sel2.textContent.includes("1 çıkarıldı") && sel2.textContent.includes("IA7A1602"), sel2.textContent);
   ok("Yönetim", "Gönderen adı ve genel not", sel2.textContent.includes("Mehmet") && sel2.textContent.includes("Klibi de seçtik"));
   ok("Yönetim", "Notlar tablosu", sel2.querySelector(".notes")?.textContent.includes("Albüm kapağı olsun"));
   click(A, "#copy-lines-2"); await sleep(100);
-  ok("Yönetim", "Kodlar satır satır kopyalanır", clip.text === "IA7A1391\nIA7A1392\nIA7A1602\nAyse_Mehmet_Klip", JSON.stringify(clip.text));
+  ok("Yönetim", "Kodlar satır satır kopyalanır", clip.text === "IA7A1391\nIA7A1392\nIA7A1395\nIA7A1602\nAyse_Mehmet_Klip", JSON.stringify(clip.text));
   click(A, "#copy-space-2"); await sleep(100);
-  ok("Yönetim", "Lightroom için boşluklu kopya", clip.text === "IA7A1391 IA7A1392 IA7A1602 Ayse_Mehmet_Klip");
+  ok("Yönetim", "Lightroom için boşluklu kopya", clip.text === "IA7A1391 IA7A1392 IA7A1395 IA7A1602 Ayse_Mehmet_Klip");
   ok("Yönetim", "Açılan seçim görüldü olarak işaretlenir", (await q("select count(*)::int c from public.gallery_selections where gallery_id=$1 and seen_at is null", [g1.id]))[0].c === 0);
 
   // Kilitle

@@ -193,7 +193,7 @@ function renderBar() {
   const label = max ? `${n} / ${max} seçildi` : `${n} seçildi`;
   bar.replaceChildren(
     h("div", { class: "bar-count" }, h("strong", { class: over ? "over" : "" }, label),
-      over ? h("span", { class: "over" }, `Paketinizden ${over} fazla`) : max ? h("span", {}, `Paketiniz ${max} fotoğraf`) : h("span", {}, S.g.last_round ? `Son gönderim: ${S.g.last_round}. tur` : "Seçiminiz kaydediliyor")),
+      over ? h("span", { class: "over" }, `Paketinizden ${over} fazla`) : max ? h("span", {}, `Paketiniz ${max} fotoğraf`) : h("span", {}, S.g.last_round ? `Son gönderim: ${S.g.last_round}. tur` : n ? "Seçiminiz otomatik kaydedildi" : "Kalbe dokunarak seçin")),
     canPick()
       ? h("button", { class: "btn primary", id: "send", disabled: n === 0, onclick: openSubmitSheet }, S.g.last_round ? "Tekrar gönder" : "Seçimi gönder")
       : h("button", { class: "btn ghost", onclick: () => { S.filter = "Seçtiklerim"; renderChips(); renderGrid(); } }, "Seçtiklerim"));
@@ -303,8 +303,11 @@ function selectionMessage(round) {
   return msg;
 }
 
-function openSubmitSheet() {
+async function openSubmitSheet() {
+  await refreshPicks(true);
+  if (!canPick()) return;
   const n = S.picks.size;
+  if (!n) return toast("Göndermeden önce en az bir fotoğraf seçin.", "err");
   const max = S.g.max_select;
   const name = h("input", { id: "sender", maxlength: "80", placeholder: "Adınız (isteğe bağlı)", autocomplete: "name" });
   name.value = store.get("galeri:name") || "";
@@ -319,6 +322,7 @@ function openSubmitSheet() {
     store.set("galeri:name", name.value.trim());
     const { data, error } = await sb.rpc("gallery_submit", { p_token: token, p_name: name.value.trim(), p_note: note.value.trim() });
     if (error) { btn.disabled = false; btn.textContent = `${n} dosyayı gönder`; return toast(rpcError(error), "err"); }
+    await refreshPicks(true);
     S.g.last_round = data.round; S.g.last_submitted_at = new Date().toISOString();
     renderBar();
     const wa = S.g.notify_whatsapp ? waLink(S.g.notify_whatsapp, selectionMessage(data.round)) : null;
@@ -347,16 +351,21 @@ function openDownloadSheet() {
       h("p", {}, "Fotoğrafları indirdikten sonra kendi Google Drive'ınıza veya Google Fotoğraflar'a yükleyin. Böylece bu bağlantının süresi dolsa bile fotoğraflarınız sizde kalır.")));
 }
 
-// Diğer cihazda yapılan seçimleri sekmeye dönünce tazele
-document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || !S.g || $("#lb") || S.pending.size) return;
+// Gelin ve damat farklı telefonlardan seçerken listeyi tazele (sekmeye dönünce, göndermeden önce ve 20 saniyede bir)
+async function refreshPicks(force = false) {
+  if (!S.g || (!force && ($("#lb") || S.pending.size || document.querySelector(".sheet-wrap")))) return false;
   const { data, error } = await sb.rpc("gallery_picks", { p_token: token });
-  if (error || !data) return;
+  if (error || !data) return false;
+  const next = new Map((data.picks || []).map((p) => [p.id, p.note || ""]));
+  const changed = next.size !== S.picks.size || [...next].some(([k, v]) => S.picks.get(k) !== v);
   const statusChanged = data.status !== S.g.status;
   S.g.status = data.status; S.g.last_round = data.last_round;
-  S.picks = new Map((data.picks || []).map((p) => [p.id, p.note || ""]));
-  if ($("#grid")) statusChanged ? renderGallery() : (renderChips(), renderGrid(), renderBar());
-});
+  S.picks = next;
+  if ($("#grid")) statusChanged ? renderGallery() : changed ? (renderChips(), renderGrid(), renderBar()) : renderBar();
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshPicks(); });
+setInterval(() => { if (document.visibilityState === "visible") refreshPicks(); }, 20000);
 window.addEventListener("hashchange", () => location.reload());
 
 load();
